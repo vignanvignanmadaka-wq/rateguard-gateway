@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RateGuard — API Rate Limiter &amp; URL Shortener</title>
+    <style>
+      :root {
+        --bg: #090d16;
+        --card: #12192b;
+        --card2: #18223a;
+        --border: #253457;
+        --text: #edf2ff;
+        --muted: #93a3c7;
+        --accent: #22d3ee;
+        --ok: #34d399;
+        --warn: #f87171;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; font-family: Inter, system-ui, sans-serif;
+        background: linear-gradient(180deg, #0b1326, var(--bg)); color: var(--text); min-height: 100vh;
+      }
+      header {
+        max-width: 1100px; margin: 0 auto; padding: 24px 20px 10px;
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      }
+      main {
+        max-width: 1100px; margin: 0 auto; padding: 14px 20px 40px;
+        display: grid; grid-template-columns: 380px 1fr; gap: 20px;
+      }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+      h1, h2 { margin: 0 0 10px; }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+      input {
+        width: 100%; padding: 10px 12px; border-radius: 10px;
+        border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      }
+      button {
+        margin-top: 12px; padding: 10px 14px; border-radius: 10px; border: 0;
+        background: var(--accent); color: #05131f; font-weight: 700; cursor: pointer;
+      }
+      button.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+      button.danger { background: transparent; color: var(--warn); border: 1px solid rgba(248,113,113,.4); padding: 4px 10px; margin-top: 0; }
+      .pill {
+        padding: 6px 12px; border-radius: 999px; background: var(--card2);
+        border: 1px solid var(--border); font-size: 13px; color: var(--muted);
+      }
+      .item {
+        background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+        padding: 12px; margin-top: 10px; display: flex; justify-content: space-between; gap: 12px; align-items: center;
+      }
+      a { color: var(--accent); text-decoration: none; }
+      .muted { color: var(--muted); font-size: 13px; }
+      .msg { margin-top: 10px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>RateGuard</h1>
+        <div class="muted">Token-Bucket API Rate Limiter &amp; Short Link Analytics</div>
+      </div>
+      <div class="pill" id="bucketBadge">Bucket: loading...</div>
+    </header>
+    <main>
+      <section class="card">
+        <h2>Shorten a URL</h2>
+        <form id="createForm">
+          <label for="targetUrl">Destination URL</label>
+          <input id="targetUrl" type="url" required placeholder="https://github.com/vignanvignanmadaka-wq" />
+          <label for="customCode">Custom Alias (optional)</label>
+          <input id="customCode" placeholder="e.g. portfolio" />
+          <label for="ttlSeconds">Expire after seconds (optional)</label>
+          <input id="ttlSeconds" type="number" min="1" placeholder="Leave blank for permanent" />
+          <button type="submit">Create Short Link</button>
+          <button type="button" class="secondary" id="burstBtn">Test Burst (5 reqs)</button>
+        </form>
+        <div id="feedback" class="msg"></div>
+      </section>
+      <section class="card">
+        <h2>Active Short Links</h2>
+        <div id="linksList" class="muted">Loading links...</div>
+      </section>
+    </main>
+    <script>
+      async function refresh() {
+        const [statusRes, linksRes] = await Promise.all([
+          fetch('/api/ratelimit/status').then(r => r.json()),
+          fetch('/api/links').then(r => r.json()),
+        ]);
+        document.getElementById('bucketBadge').textContent =
+          `Tokens: ${statusRes.remaining}/${statusRes.limit} · Refill: ${statusRes.refillPerSec}/s`;
+        const el = document.getElementById('linksList');
+        if (!linksRes.links || !linksRes.links.length) {
+          el.innerHTML = '<div class="muted">No links created yet.</div>';
+          return;
+        }
+        el.innerHTML = linksRes.links.map(l => `
+          <div class="item">
+            <div style="min-width:0;overflow:hidden;">
+              <div><a href="/${l.code}" target="_blank">/${l.code}</a> → <span class="muted">${l.targetUrl}</span></div>
+              <div class="muted">Clicks: ${l.clicks}${l.expiresAt ? ' · Expires: ' + new Date(l.expiresAt).toLocaleString() : ''}</div>
+            </div>
+            <button class="danger" onclick="removeLink('${l.code}')">Delete</button>
+          </div>
+        `).join('');
+      }
+
+      window.removeLink = async (code) => {
+        await fetch(`/api/links/${code}`, { method: 'DELETE' });
+        await refresh();
+      };
+
+      document.getElementById('createForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fb = document.getElementById('feedback');
+        const res = await fetch('/api/links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetUrl: document.getElementById('targetUrl').value,
+            customCode: document.getElementById('customCode').value || undefined,
+            ttlSeconds: document.getElementById('ttlSeconds').value || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          fb.style.color = '#f87171';
+          fb.textContent = data.error;
+          return;
+        }
+        fb.style.color = '#34d399';
+        fb.textContent = `Created /${data.link.code} (remaining tokens: ${res.headers.get('X-RateLimit-Remaining')})`;
+        e.target.reset();
+        await refresh();
+      });
+
+      document.getElementById('burstBtn').addEventListener('click', async () => {
+        const results = await Promise.all(
+          Array.from({ length: 5 }, () => fetch('/api/links'))
+        );
+        const statuses = results.map(r => r.status).join(', ');
+        document.getElementById('feedback').textContent = `Burst HTTP statuses: [${statuses}]`;
+        await refresh();
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
