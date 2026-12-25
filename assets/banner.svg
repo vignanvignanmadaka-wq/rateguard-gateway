@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220" viewBox="0 0 1200 220" role="img" aria-label="RateGuard — Token-Bucket API Rate Limiter and URL Shortener">
+  <defs>
+    <linearGradient id="rgBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#142336"/>
+    </linearGradient>
+    <linearGradient id="rgLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="220" rx="16" fill="url(#rgBg)" stroke="#283548" stroke-width="1.2"/>
+  <rect x="48" y="34" width="84" height="3.5" rx="1.75" fill="url(#rgLine)"/>
+  <text x="48" y="92" fill="#f8fafc" font-family="'Segoe UI', Inter, sans-serif" font-size="44" font-weight="800">RateGuard</text>
+  <text x="48" y="130" fill="#cbd5e1" font-family="'Segoe UI', Inter, sans-serif" font-size="20">Zero-Dependency Token-Bucket API Gateway &amp; Short Link Analytics Service</text>
+  <text x="48" y="176" fill="#22d3ee" font-family="Consolas, monospace" font-size="13.5">Node.js HTTP  ·  Token Bucket Limiter  ·  Base62 Shortener  ·  TTL &amp; Telemetry</text>
+</svg>
